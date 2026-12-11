@@ -277,6 +277,7 @@ namespace ExamApp
         private void UpdateSortFields()
         {
             Field.Items.Clear();
+            SortField.Items.Clear();
 
             if (currentElementType == null)
                 return;
@@ -292,10 +293,19 @@ namespace ExamApp
                 {
                     Field.Items.Add(property.Name);
                 }
+
+                if (property.PropertyType == typeof(int) ||
+                    property.PropertyType == typeof(string))
+                {
+                    SortField.Items.Add(property.Name);
+                }
             }
 
             if (Field.Items.Count > 0)
                 Field.SelectedIndex = 0;
+
+            if (SortField.Items.Count > 0)
+                SortField.SelectedIndex = 0;
         }
         private static Type FindToolInterface(Type containerType)
         {
@@ -442,9 +452,16 @@ namespace ExamApp
             string propertyName = SortField.SelectedItem.ToString();
             PropertyInfo property = currentElementType.GetProperty(propertyName);
 
-            if (property == null || property.PropertyType != typeof(int))
+            if (property == null)
             {
-                MessageBox.Show("Выбранное поле должно иметь тип int.");
+                MessageBox.Show("Не удалось найти выбранное поле.");
+                return;
+            }
+
+            if (property.PropertyType != typeof(int) &&
+                property.PropertyType != typeof(string))
+            {
+                MessageBox.Show("Сортировка поддерживается только для полей int и string.");
                 return;
             }
 
@@ -457,12 +474,16 @@ namespace ExamApp
                     Expression.Property(itemParameter, property);
 
                 Delegate selector = Expression.Lambda(
-                    typeof(Func<,>).MakeGenericType(currentElementType, typeof(int)),
+                    typeof(Func<,>).MakeGenericType(currentElementType, property.PropertyType),
                     propertyAccess,
                     itemParameter).Compile();
 
+                string methodName = property.PropertyType == typeof(int)
+                    ? "SortByNumber"
+                    : "SortByString";
+
                 MethodInfo sortMethod =
-                    currentToolInterface.GetMethod("SortByNumber");
+                    currentToolInterface.GetMethod(methodName);
 
                 sortMethod.Invoke(currentContainer, new object[] { selector });
 
